@@ -166,13 +166,10 @@ function vTimer(){const hs=timeH(),h=hab(T.h),c=h?h.color:"#8c3446",run=!!T.st,a
 // ================= ajustes =================
 function vAjustes(){let s=head("Ajustes","",false);
   s+=Sync.card();
-  s+=`<div class="card"><h2>Contraseña</h2><p class="sub">Protege la entrada y cifra tus datos antes de subirlos.</p><form id="fpw" class="form" style="margin-top:12px"><label>Contraseña actual<input name="a" type="password" required autocomplete="current-password"></label><div class="r2"><label>Nueva<input name="p" type="password" required autocomplete="new-password"></label><label>Repítela<input name="p2" type="password" required autocomplete="new-password"></label></div><p class="err"></p><button type="submit">Cambiar contraseña</button></form></div>`;
   const ar=R.habits.filter(h=>h.arch);
   if(ar.length)s+=`<div class="card"><h2>Hábitos archivados</h2><p class="sub">Siguen guardados con todo su historial.</p>${ar.map(h=>`<div class="row" style="margin-top:10px"><span class="sp">${h.emoji?esc(h.emoji)+" ":""}${esc(h.name)}</span><button class="sm" data-act="unarch" data-id="${h.id}">Recuperar</button></div>`).join("")}</div>`;
-  s+=`<div class="card"><h2>Respaldo</h2><p class="sub">Descarga una copia de tus hábitos (sin cifrar) por si acaso.</p><div class="row" style="margin-top:12px"><button data-act="export">Descargar respaldo</button><button data-act="lock">Bloquear ahora</button></div></div>`;
+  s+=`<div class="card"><h2>Respaldo</h2><p class="sub">Descarga una copia de tus hábitos (sin cifrar) por si acaso.</p><div class="row" style="margin-top:12px"><button data-act="export">Descargar respaldo</button></div></div>`;
   s+=`<p class="sub" style="text-align:center">Mis hábitos · tus datos viven en tu dispositivo y en tu GitHub privado.</p>`;return s}
-async function changePw(f){const a=val(f,"a"),p=val(f,"p"),p2=val(f,"p2");if(!Vault.check(a))return ferr(f,"Tu contraseña actual no es esa.");if(p.length<6)return ferr(f,"Usa al menos 6 caracteres.");if(p!==p2)return ferr(f,"Las nuevas no coinciden.");
-  await Vault.setPw(p,R);f.reset();ferr(f,"");toast(Sync.on()?"Contraseña cambiada. En tus otros dispositivos te la pedirá en Ajustes.":"Contraseña cambiada.");Sync.now()}
 function exportar(){const b=new Blob([JSON.stringify({app:"mis-habitos",fecha:new Date().toISOString(),habits:R.habits,logs:R.logs},null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="mis-habitos-"+today()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 
 // ================= hojas (detalle y formulario) =================
@@ -267,49 +264,20 @@ document.addEventListener("change",e=>{const t=e.target;
   if(t.id==="th"){T.h=t.value;tSave();render()}
   if(t.id==="sv"&&sheet&&sheet.t==="hab"){const h=hab(sheet.id),v=parseFloat(t.value.replace(",","."));if(h&&v>=0){setV(h,D,v);cheer(h,D)}}});
 document.addEventListener("submit",e=>{e.preventDefault();const f=e.target;
-  if(f.id==="fh")submitHabit(f);else if(f.id==="fpw")changePw(f);else if(f.id==="fgh")Sync.connect(f);else if(f.id==="fghpw")Sync.adopt(f)});
+  if(f.id==="fh")submitHabit(f);else if(f.id==="fgh")Sync.connect(f);else if(f.id==="fghpw")Sync.adopt(f)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sheet)closeSheet()});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&loaded){if(D!==today()&&tab==="hoy"&&!sheet){/* nuevo día */}tick();render()}});
 
-// ================= contraseña y cifrado =================
+// ================= guardado en el dispositivo (sin contraseña) =================
 const Vault=(()=>{
-  const EK="mishabitos.enc",IT=250000,te=new TextEncoder(),td=new TextDecoder();
-  let pw=null,prev=null,key=null,salt=null,q=Promise.resolve();const cache={};
-  const b64=u=>{let b="";for(let i=0;i<u.length;i+=32768)b+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(b)};
-  const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-  async function derive(p,s){const k=await crypto.subtle.importKey("raw",te.encode(p),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt:s,iterations:IT,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
-  async function keyFor(p,sb){const c=p+"|"+sb;return cache[c]||(cache[c]=await derive(p,ub(sb)))}
-  async function seal(k,s,str){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},k,te.encode(str)));return{alg:"AES-GCM-256/PBKDF2-SHA256",it:IT,salt:b64(s),iv:b64(iv),ct:b64(ct)}}
-  async function unseal(k,box){return JSON.parse(td.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:ub(box.iv)},k,ub(box.ct))))}
-  const has=()=>!!localStorage.getItem(EK);
-  const ready=()=>!!key;
-  async function unlock(p){const box=JSON.parse(localStorage.getItem(EK));const k=await keyFor(p,box.salt);const o=await unseal(k,box);pw=p;key=k;salt=ub(box.salt);return o}
-  async function setPw(p,obj){if(pw&&pw!==p)prev=pw;salt=crypto.getRandomValues(new Uint8Array(16));key=await derive(p,salt);cache[p+"|"+b64(salt)]=key;pw=p;await store(obj)}
-  function store(obj){if(!key)return q;const str=JSON.stringify(obj),k=key,s=salt;q=q.then(async()=>{localStorage.setItem(EK,JSON.stringify(await seal(k,s,str)))}).catch(()=>{});return q}
-  const sealCloud=obj=>seal(key,salt,JSON.stringify(obj));
-  async function openCloud(box,p){for(const x of p?[p]:[pw,prev]){if(!x)continue;try{return await unseal(await keyFor(x,box.salt),box)}catch(e){}}throw{code:"pw"}}
-  const check=p=>p===pw;
-  function wipe(){for(const k of[EK,"mh.gh",TK])localStorage.removeItem(k)}
-  return{has,ready,unlock,setPw,store,sealCloud,openCloud,check,wipe};
+  const LK="mishabitos.v1";
+  const load=()=>{try{return JSON.parse(localStorage.getItem(LK)||"null")||{}}catch(e){return{}}};
+  const store=obj=>{try{localStorage.setItem(LK,JSON.stringify(obj))}catch(e){}return Promise.resolve()};
+  const ready=()=>true;
+  const sealCloud=obj=>obj;
+  async function openCloud(){throw{code:"pw"}}
+  return{load,store,ready,sealCloud,openCloud};
 })();
-const Lock=(()=>{
-  let hiddenAt=0;
-  document.addEventListener("visibilitychange",()=>{if(!Vault.ready())return;if(document.visibilityState==="hidden")hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>5*60e3)location.reload()});
-  const shell=inner=>{let el=$("lock");if(!el){el=document.createElement("div");el.id="lock";document.body.appendChild(el)}el.innerHTML=`<div class="lk"><img src="icons/icon-512.png" alt=""><h1>Mis hábitos</h1>${inner}</div>`;const i=el.querySelector("input");if(i)setTimeout(()=>i.focus(),50);return el};
-  const pwIn=(n,ph,ac)=>`<input name="${n}" type="password" required autocomplete="${ac}" placeholder="${ph}" style="min-height:50px">`;
-  function open(){return new Promise(res=>{
-    const enter=()=>{const el=shell(`<p class="sub" style="margin:0">Escribe tu contraseña para entrar.</p><form id="lkf">${pwIn("p","Contraseña","current-password")}<p class="err"></p><button class="pri" type="submit">Entrar</button></form><button class="lnk" type="button" id="lkfor">Olvidé mi contraseña</button>`);
-      el.querySelector("#lkf").onsubmit=async e=>{e.preventDefault();e.stopPropagation();const f=e.target,b=f.querySelector("button");b.disabled=true;b.textContent="Abriendo…";try{const o=await Vault.unlock(f.elements.p.value);el.remove();res(o)}catch(x){b.disabled=false;b.textContent="Entrar";f.querySelector(".err").textContent="Contraseña incorrecta.";f.elements.p.select()}};
-      el.querySelector("#lkfor").onclick=forgot};
-    const forgot=()=>{const el=shell(`<p style="margin:0;text-align:left">Tus datos están cifrados con tu contraseña y <b>no hay forma de recuperarlos sin ella</b>, ni aquí ni en GitHub. Si de verdad la perdiste, puedes borrar este dispositivo y empezar de cero.</p><form id="lkw"><label>Escribe BORRAR para confirmar<input name="w" autocomplete="off" autocapitalize="characters"></label><p class="err"></p><button type="submit" style="color:var(--bad)">Borrar este dispositivo</button></form><button class="lnk" type="button" id="lkback">Mejor intento otra vez</button>`);
-      el.querySelector("#lkback").onclick=enter;el.querySelector("#lkw").onsubmit=e=>{e.preventDefault();e.stopPropagation();if(e.target.elements.w.value.trim().toUpperCase()!=="BORRAR")return e.target.querySelector(".err").textContent="Escribe BORRAR.";Vault.wipe();location.reload()}};
-    const create=()=>{const el=shell(`<p class="sub" style="margin:0">Crea una contraseña para entrar a tu app. También cifra tus datos antes de subirlos a GitHub.</p><form id="lkc">${pwIn("p","Contraseña nueva (mínimo 6)","new-password")}${pwIn("p2","Repítela","new-password")}<p class="sub" style="margin:0;color:var(--bad)">Si la olvidas, nadie puede recuperar tus datos. Anótala en un lugar seguro. Usa la misma en tu teléfono y tu computadora.</p><p class="err"></p><button class="pri" type="submit">Crear contraseña</button></form>`);
-      el.querySelector("#lkc").onsubmit=async e=>{e.preventDefault();e.stopPropagation();const f=e.target,p=f.elements.p.value,er=f.querySelector(".err");if(p.length<6)return er.textContent="Usa al menos 6 caracteres.";if(p!==f.elements.p2.value)return er.textContent="No coinciden.";
-        await Vault.setPw(p,{});el.remove();res({})}};
-    Vault.has()?enter():create()})}
-  return{open};
-})();
-
 // ================= nube: repositorio privado de GitHub =================
 const Sync=(()=>{
   const K="mh.gh",FILE="datos.json",CK=["habits","logs"];
@@ -323,7 +291,7 @@ const Sync=(()=>{
   const key=x=>String(x.id);
   async function raw(){const r=await api("/contents/"+FILE);if(r.status===404){sha=null;return null}if(!r.ok)throw r;const j=await r.json();sha=j.sha;
     if(j.content&&j.encoding==="base64")return b64d(j.content);const r2=await api("/contents/"+FILE,{headers:{Accept:"application/vnd.github.raw+json"}});if(!r2.ok)throw r2;return r2.text()}
-  async function pull(){const t=await raw();if(t==null)return null;const o=JSON.parse(t);return o&&o.box?await Vault.openCloud(o.box):o}
+  async function pull(){const t=await raw();if(t==null)return null;const o=JSON.parse(t);return o&&o.data?o.data:o}
   function merge(L,M){const gone={...(M.gone||{})};for(const[k,v]of Object.entries(L.gone||{}))if(!gone[k]||v>gone[k])gone[k]=v;
     const cut=Date.now()-200*864e5;for(const k in gone)if(gone[k]<cut)delete gone[k];
     const out={gone};for(const c of CK){const m=new Map();for(const x of[...(Array.isArray(M[c])?M[c]:[]),...(Array.isArray(L[c])?L[c]:[])]){if(!x||!x.id)continue;const k=key(x),p=m.get(k);if(!p||(x._u||0)>=(p._u||0))m.set(k,x)}
@@ -337,7 +305,7 @@ const Sync=(()=>{
     try{for(let t=0;t<4;t++){const rem=await pull()||{};const out=merge(R,rem),co=canon(out);
         if(co!==canon(R)){for(const c of CK)R[c]=out[c];R.set=out.set;R.gone=out.gone;Vault.store(R);bump();if(!(sheet&&sheet.t==="form"))render()}
         if(co===canon(rem))break;
-        const body={message:"Sincronización "+new Date().toISOString().slice(0,16).replace("T"," "),content:b64e(JSON.stringify({app:"mis-habitos",version:1,cifrado:true,actualizado:new Date().toISOString(),box:await Vault.sealCloud(out)}))};if(sha)body.sha=sha;
+        const body={message:"Sincronización "+new Date().toISOString().slice(0,16).replace("T"," "),content:b64e(JSON.stringify({app:"mis-habitos",version:1,actualizado:new Date().toISOString(),data:out}))};if(sha)body.sha=sha;
         const r=await api("/contents/"+FILE,{method:"PUT",body:JSON.stringify(body)});if(r.status===409||r.status===422){if(t===3)throw r;continue}if(!r.ok)throw r;sha=(await r.json()).content.sha;break}
       lastOk=Date.now();if(pwBad){pwBad=false;render()}show("ok");if(manual)toast("Sincronizado con tu GitHub.")}
     catch(e){const s=e&&e.status;const m=e&&e.code==="pw"?"Tus datos en la nube tienen otra contraseña. Escríbela abajo para usarla también en este dispositivo.":s===401?"Tu token ya no sirve (venció o lo borraste). Toca «Cambiar token» y pega uno nuevo.":s===403||s===404?"No tengo permiso para escribir en ese repositorio. Revisa que el token tenga «Contents: Read and write» en él.":"No se pudo sincronizar ahora. Lo intento otra vez solo.";show("err",m);if(e&&e.code==="pw"&&!pwBad){pwBad=true;render()}if(manual)toast(m)}
@@ -368,7 +336,7 @@ const Sync=(()=>{
 })();
 
 // ================= arranque =================
-(async()=>{const o=await Lock.open();R={habits:[],logs:[],set:null,gone:{},...(o||{})};
+(async()=>{const o=Vault.load();R={habits:[],logs:[],set:null,gone:{},...(o||{})};
   const t=location.hash.slice(1);if(["hoy","vistazo","anio","timer","ajustes"].includes(t))tab=t;
   loaded=true;bump();$("tabs").hidden=false;
   if(T.mode==="cd"&&T.st&&el()>=T.dur*6e4)tFinish(true,false);
