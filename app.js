@@ -60,10 +60,11 @@ function streak(h){const t=today();let n=0;
 function best(h){let b=0,n=0;const t=today();
   if(h.per==="week"){for(let w=wk(start(h));w<=t;w=addD(w,7)){n=weekMet(h,w)?n+1:0;b=Math.max(b,n)}return b}
   for(let d=start(h);d<=t;d=addD(d,1)){n=dayMet(h,d)?n+1:0;b=Math.max(b,n)}return b}
-function pct(h,y){const t=today(),a0=`${y}-01-01`,b0=`${y}-12-31`;let a=start(h)>a0?start(h):a0,b=t<b0?t:b0;if(a>b)return null;let met=0,tot=0;
+function pctR(h,a0,b0){const t=today();let a=start(h)>a0?start(h):a0,b=t<b0?t:b0;if(a>b)return null;let met=0,tot=0;
   if(h.per==="week"&&!isQ(h)){for(let w=wk(a);w<=b;w=addD(w,7)){const m=weekMet(h,w);if(w===wk(t)&&!m)continue;tot++;if(m)met++}}
   else for(let d=a;d<=b;d=addD(d,1)){const m=dayMet(h,d);if(d===t&&!m)continue;tot++;if(m)met++}
-  return tot?Math.round(met*100/tot):0}
+  return tot?Math.round(met*100/tot):null}
+const pct=(h,y)=>pctR(h,`${y}-01-01`,`${y}-12-31`);
 function fmtMin(m){m=Math.round(m);if(m<60)return m+" min";const h=Math.floor(m/60),r=m%60;return h+" h"+(r?" "+r+" min":"")}
 function fmtV(h,v){return h.kind==="time"?fmtMin(v):nf.format(v)}
 function unitOf(h,n){if(h.kind==="time")return"";if(h.kind==="check")return n===1?" vez":" veces";return h.unit?" "+h.unit:""}
@@ -78,7 +79,7 @@ let tab="hoy",D=today(),Y=new Date().getFullYear(),sheet=null;
 const DN=["lun","mar","mié","jue","vie","sáb","dom"];
 function dayLbl(d){const t=today();if(d===t)return"Hoy";if(d===addD(t,-1))return"Ayer";return pd(d).toLocaleDateString("es-MX",{weekday:"short",day:"numeric",month:"short"})}
 function render(){if(!loaded)return;const m=$("app");
-  m.innerHTML=tab==="vistazo"?vVistazo():tab==="anio"?vAnio():tab==="timer"?vTimer():tab==="ajustes"?vAjustes():vHoy();
+  m.innerHTML=tab==="vistazo"?vVistazo():tab==="anio"?vStats():tab==="timer"?vTimer():tab==="ajustes"?vAjustes():vHoy();
   for(const a of document.querySelectorAll("nav.tabs a"))a.toggleAttribute("aria-current",a.dataset.t===tab),a.dataset.t===tab?a.setAttribute("aria-current","page"):0;
   renderSheet();tick()}
 const cv=h=>`style="--c:${esc(h.color||"#2e4472")}"`;
@@ -120,7 +121,43 @@ function vVistazo(){let s=head("Vistazo","Todo de un golpe, para hoy.");const hs
   s+=`<p class="sub" style="text-align:center;margin-top:14px">Consejo: instala la app en tu pantalla de inicio y abre esta vista para registrar todo en segundos.</p>`;
   return s}
 
-function vAnio(){let s=head("Mi año","Cada cuadrito es un día. Más color, más cerca de tu meta.",false);
+let SV="res",PER=30;
+function range(){const t=today();if(PER==="y")return[`${t.slice(0,4)}-01-01`,t];return[addD(t,-(PER-1)),t]}
+function tip(t){return`data-act="tip" data-t="${esc(t)}"`}
+function vStats(){let s=head("Estadísticas","",false);
+  s+=`<div class="seg" style="margin-bottom:14px"><button data-act="sv" data-v="res" aria-pressed="${SV==="res"}">Resumen</button><button data-act="sv" data-v="anio" aria-pressed="${SV==="anio"}">Mi año</button></div>`;
+  if(SV==="anio")return s+vAnio();
+  const hs=H();if(!hs.length)return s+empty();
+  const[a,b]=range(),t=today(),dl=hs.filter(h=>!isQ(h)&&h.per!=="week");
+  s+=`<div class="seg" style="margin-bottom:14px">${[[7,"7 días"],[30,"30 días"],["y","Este año"]].map(([k,l])=>`<button data-act="per" data-p="${k}" aria-pressed="${PER===k}">${l}</button>`).join("")}</div>`;
+  // cumplimiento por día (metas diarias)
+  const days=[];for(let d=a;d<=t;d=addD(d,1)){const act=dl.filter(h=>start(h)<=d);if(!act.length){days.push({d,p:null});continue}const m=act.filter(h=>dayMet(h,d)).length;days.push({d,p:Math.round(m*100/act.length),m,n:act.length})}
+  const cnt=days.filter(x=>x.p!=null&&!(x.d===t&&x.p<100));const avg=cnt.length?Math.round(cnt.reduce((q,x)=>q+x.p,0)/cnt.length):null;
+  const perfect=days.filter(x=>x.p===100).length;
+  const pcts=hs.map(h=>pctR(h,a,b)).filter(x=>x!=null);const all=pcts.length?Math.round(pcts.reduce((q,x)=>q+x,0)/pcts.length):null;
+  const top=hs.map(h=>({h,s:streak(h)})).sort((x,y)=>y.s-x.s)[0];
+  s+=`<div class="tiles"><div class="card"><small>Cumplimiento</small><b>${all==null?"–":all+"%"}</b><span>promedio de tus hábitos</span></div><div class="card"><small>Días perfectos</small><b>${perfect}</b><span>todas las metas diarias</span></div><div class="card"><small>Mejor racha activa</small><b>${top&&top.s?top.s:0}</b><span>${top&&top.s?esc((top.h.emoji?top.h.emoji+" ":"")+top.h.name):"aún sin racha"}</span></div></div>`;
+  if(dl.length){let bars;
+    if(PER==="y"){const ms={};for(const x of days){if(x.p==null||(x.d===t&&x.p<100))continue;const k=x.d.slice(0,7);(ms[k]=ms[k]||[]).push(x.p)}
+      bars=Array.from({length:12},(_,i)=>{const k=`${t.slice(0,4)}-${pad(i+1)}`,v=ms[k],p=v?Math.round(v.reduce((q,x)=>q+x,0)/v.length):null,n=new Date(+t.slice(0,4),i,1).toLocaleDateString("es-MX",{month:"short"}).replace(".","");return{p,l:n,tt:p==null?`${n}: sin datos`:`${n}: ${p}% de tus metas diarias, en promedio`}})}
+    else bars=days.map((x,i)=>{const dd=pd(x.d),l=PER===7||i%5===0||x.d===t?(PER===7?DN[(dd.getDay()+6)%7]:dd.getDate()):"";return{p:x.p,l,tt:x.p==null?"Sin hábitos ese día":`${dayLbl(x.d)}: ${x.m} de ${x.n} metas (${x.p}%)`}});
+    s+=`<div class="card"><h2>Metas diarias cumplidas</h2><p class="sub">${PER==="y"?"Promedio por mes":"Porcentaje de tus metas diarias que cumpliste cada día"}${avg!=null?` · promedio ${avg}%`:""}</p>${chart(bars)}</div>`;
+    // por día de la semana
+    const wd=Array.from({length:7},()=>[]);for(const x of days){if(x.p==null||(x.d===t&&x.p<100))continue;wd[(pd(x.d).getDay()+6)%7].push(x.p)}
+    const wv=wd.map(v=>v.length?Math.round(v.reduce((q,x)=>q+x,0)/v.length):null);const okv=wv.filter(v=>v!=null);
+    if(okv.length>=3&&PER!==7){const mx=Math.max(...okv),mn=Math.min(...okv),FULL=["lunes","martes","miércoles","jueves","viernes","sábados","domingos"];
+      s+=`<div class="card"><h2>Por día de la semana</h2><p class="sub">Tu mejor día: <b>${FULL[wv.indexOf(mx)]}</b> (${mx}%)${mx!==mn?` · el más difícil: ${FULL[wv.indexOf(mn)]} (${mn}%)`:""}</p>${chart(wv.map((p,i)=>({p,l:DN[i],tt:p==null?`${FULL[i]}: sin datos`:`${FULL[i]}: ${p}% en promedio`,hi:p===mx})))}</div>`}}
+  // por hábito
+  s+=`<div class="sec">Por hábito</div>`;
+  s+=hs.map(h=>{const p=pctR(h,a,b);let tot="",avgT="";
+    if(!isQ(h)){let sum=0,n=0;for(let d=a>start(h)?a:start(h);d<=b;d=addD(d,1)){sum+=V(h,d);n++}
+      if(h.kind==="check"){tot=`${sum} ${sum===1?"vez":"veces"}`}else{tot=fmtV(h,sum)+(h.kind==="count"&&h.unit?" "+esc(h.unit):"");if(n)avgT=`${h.kind==="time"?fmtMin(sum/n):nf.format(sum/n>=100?Math.round(sum/n):Math.round(sum/n*10)/10)+(h.unit?" "+esc(h.unit):"")} al día`}}
+    else{const q=since(h);tot=q.txt+" sin hacerlo";const rl=R.logs.filter(l=>l.h===h.id&&l.d>=a&&l.d<=b&&l.v>0).length;avgT=rl?`${rl} ${rl===1?"recaída":"recaídas"} en el periodo`:"sin recaídas en el periodo"}
+    return`<div class="card hs" ${cv(h)} data-act="open" data-id="${h.id}"><div class="yh"><h3>${h.emoji?esc(h.emoji)+" ":""}${esc(h.name)}</h3><span class="pv"><b>${p==null?"–":p+"%"}</b></span></div><div class="bar"><i style="width:${p||0}%"></i></div><div class="mini"><span>Racha <b>${streak(h)}</b></span><span>Mejor <b>${best(h)}</b></span><span>Total <b>${tot}</b></span>${avgT?`<span>${avgT}</span>`:""}</div></div>`}).join("");
+  s+=`<p class="sub" style="text-align:center">El % es qué tanto cumpliste la meta en el periodo. El día de hoy solo cuenta si ya la cumpliste.</p>`;
+  return s}
+function chart(bars){return`<div class="ch" style="--n:${bars.length}"><div class="ya"><span>100%</span><span>50%</span></div>${bars.map(x=>`<div class="cb${x.hi?" hi":""}" ${tip(x.tt)} title="${esc(x.tt)}"><i style="height:${x.p==null?0:Math.max(2,x.p)}%"></i></div>`).join("")}</div><div class="cl2" style="--n:${bars.length}">${bars.map(x=>`<span>${x.l}</span>`).join("")}</div>`}
+function vAnio(){let s=`<p class="sub" style="text-align:center;margin:0">Cada cuadrito es un día. Más color, más cerca de tu meta.</p>`;
   s+=`<div class="yr"><button data-act="yr" data-n="-1" aria-label="Año anterior">‹</button><b>${Y}</b><button data-act="yr" data-n="1" aria-label="Año siguiente" ${Y>=new Date().getFullYear()?"disabled":""}>›</button></div>`;
   const hs=H();if(!hs.length)return s+empty();
   return s+hs.map(h=>{const p=pct(h,Y);return`<div class="card" ${cv(h)} data-act="open" data-id="${h.id}" style="--c:${esc(h.color)};cursor:pointer"><div class="yh"><h3>${h.emoji?esc(h.emoji)+" ":""}${esc(h.name)} <span>· ${esc(goalTxt(h))}</span></h3><span class="pc">${p==null?"–":p+"%"}</span></div>${yGrid(h,Y)}</div>`}).join("")}
@@ -245,6 +282,9 @@ document.addEventListener("click",e=>{
     case"fcol":F.color=a.dataset.c;refreshGoal();break;
     case"fkind":F.kind=a.dataset.k;refreshGoal();break;
     case"fper":F.per=a.dataset.p;refreshGoal();break;
+    case"sv":SV=a.dataset.v;render();break;
+    case"per":PER=a.dataset.p==="y"?"y":+a.dataset.p;render();break;
+    case"tip":toast(a.dataset.t);break;
     case"yr":Y+=+a.dataset.n;render();break;
     case"tmode":T.mode=a.dataset.m;tSave();render();break;
     case"tdur":T.dur=+a.dataset.m;tSave();render();break;

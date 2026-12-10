@@ -89,6 +89,16 @@ main{max-width:640px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 16
 .grid i.l1{background:color-mix(in srgb,var(--c) 32%,var(--empty))}.grid i.l2{background:color-mix(in srgb,var(--c) 56%,var(--empty))}.grid i.l3{background:color-mix(in srgb,var(--c) 78%,var(--empty))}.grid i.l4{background:var(--c)}
 .grid i.t{outline:1.5px solid var(--ink);outline-offset:0}
 .mons{display:grid;grid-template-columns:repeat(12,1fr);font-size:10px;color:var(--mut);margin-top:4px;text-transform:capitalize}
+/* estadísticas */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.tiles .card{margin:0;padding:12px;display:grid;gap:2px}
+.tiles small{color:var(--mut);font-size:12px;font-weight:600}.tiles b{font-size:26px;font-weight:800;line-height:1.1}.tiles span{color:var(--mut);font-size:12px;line-height:1.25;overflow:hidden;text-overflow:ellipsis}
+.ch{position:relative;display:grid;grid-template-columns:repeat(var(--n),1fr);gap:2px;height:130px;align-items:end;margin-top:14px;border-bottom:1px solid var(--line);background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 50%}
+.ya{position:absolute;inset:0;pointer-events:none;font-size:10px;color:var(--mut)}.ya span{position:absolute;right:0;transform:translateY(-120%)}.ya span+span{top:50%}
+.cb{height:100%;display:flex;align-items:flex-end;cursor:pointer}.cb i{display:block;width:100%;background:var(--navy);border-radius:4px 4px 0 0;opacity:.85}
+@media (prefers-color-scheme:dark){.cb i{background:#9fb0d6}}
+.cb.hi i{background:var(--wine);opacity:1}.cb:hover i{opacity:1}
+.cl2{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:2px;font-size:10px;color:var(--mut);text-align:center;margin-top:4px;text-transform:capitalize}.cl2 span{overflow:visible;white-space:nowrap}
+.hs{cursor:pointer}.hs .yh{margin-bottom:6px}.mini{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin-top:8px}.mini b{color:var(--ink)}
 /* temporizador */
 .ring{position:relative;width:min(72vw,270px);aspect-ratio:1;margin:18px auto}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
@@ -133,12 +143,12 @@ nav.tabs a svg{width:24px;height:24px}nav.tabs a[aria-current=page]{color:var(--
 <nav class="tabs" id="tabs" hidden><div>
 <a href="#hoy" data-t="hoy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Hoy</a>
 <a href="#vistazo" data-t="vistazo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 9h8M8 12h5M8 15h7"/></svg>Vistazo</a>
-<a href="#anio" data-t="anio"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="5" height="5" rx="1.3"/><rect x="9.5" y="3" width="5" height="5" rx="1.3" opacity=".5"/><rect x="16" y="3" width="5" height="5" rx="1.3"/><rect x="3" y="9.5" width="5" height="5" rx="1.3" opacity=".5"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.3"/><rect x="16" y="9.5" width="5" height="5" rx="1.3" opacity=".5"/><rect x="3" y="16" width="5" height="5" rx="1.3"/><rect x="9.5" y="16" width="5" height="5" rx="1.3"/><rect x="16" y="16" width="5" height="5" rx="1.3" opacity=".3"/></svg>Mi año</a>
+<a href="#anio" data-t="anio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 20V13M10 20V6M15 20v-9M20 20V9"/></svg>Estadísticas</a>
 <a href="#timer" data-t="timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M10 2.5h4"/></svg>Temporizador</a>
 <a href="#ajustes" data-t="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Ajustes</a>
 </div></nav>
 <div id="toast" hidden></div>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
 </body>
 </html>
