@@ -79,9 +79,9 @@ let tab="hoy",D=today(),Y=new Date().getFullYear(),sheet=null;
 const DN=["lun","mar","mié","jue","vie","sáb","dom"];
 function dayLbl(d){const t=today();if(d===t)return"Hoy";if(d===addD(t,-1))return"Ayer";return pd(d).toLocaleDateString("es-MX",{weekday:"short",day:"numeric",month:"short"})}
 function render(){if(!loaded)return;const m=$("app");
-  m.innerHTML=tab==="vistazo"?vVistazo():tab==="anio"?vStats():tab==="timer"?vTimer():tab==="ajustes"?vAjustes():vHoy();
+  m.innerHTML=tab==="vistazo"?vVistazo():tab==="anio"?vStats():tab==="cal"?vCal():tab==="ajustes"?vAjustes():vHoy();
   for(const a of document.querySelectorAll("nav.tabs a"))a.toggleAttribute("aria-current",a.dataset.t===tab),a.dataset.t===tab?a.setAttribute("aria-current","page"):0;
-  renderSheet();tick()}
+  renderSheet()}
 const cv=h=>`style="--c:${esc(h.color||"#2e4472")}"`;
 function fire(h){const s=streak(h);return`<span class="fire${s>0?" hot":""}" title="Racha">${s} <em>🔥</em></span>`}
 function head(title,sub,btn=true){return`<div class="head"><div class="sp"><h1>${title}</h1>${sub?`<p class="sub">${sub}</p>`:""}</div>${btn?`<button class="pri ic" data-act="new" aria-label="Nuevo hábito">+</button>`:""}${Sync.on()?`<span class="cl" title="Nube"><span class="dot" id="ghdot" data-s="${Sync.state()}"></span></span>`:""}</div>`}
@@ -102,12 +102,11 @@ function card(h){const name=`${h.emoji?esc(h.emoji)+" ":""}${esc(h.name)}`;
   if(isQ(h)){const q=since(h);return`<div class="hb" ${cv(h)} data-act="open" data-id="${h.id}"><div class="tx"><span class="tag"><span class="chip">${name}</span>${fire(h)}</span><span class="pv">Llevas <b>${q.txt}</b> sin hacerlo</span></div><button class="act full" data-act="open" data-id="${h.id}" aria-label="Ver">${IC.shield}</button></div>`}
   const p=prog(h,D),done=p.v>=p.g,lbl=h.per==="week"?(wk(D)===wk(today())?"Esta semana":"Esa semana"):dayLbl(D);
   const txt=h.kind==="check"&&h.per!=="week"?(done?"hecho":"pendiente"):`<b>${fmtV(h,p.v)}</b> / ${h.kind==="time"?fmtMin(p.g):nf.format(p.g)+unitOf(h,p.g)}`;
-  const btn=h.kind==="check"?(h.per==="week"?(V(h,D)?IC.check:IC.plus):IC.check):h.kind==="time"?IC.play:IC.plus;
+  const btn=h.kind==="check"?(h.per==="week"?(V(h,D)?IC.check:IC.plus):IC.check):IC.plus;
   const full=h.kind==="check"?V(h,D)>0:done;
   return`<div class="hb${done?" done":""}" ${cv(h)} data-act="open" data-id="${h.id}"><div class="tx"><span class="tag"><span class="chip">${name}</span>${fire(h)}</span><span class="pv">${lbl}, ${txt}</span><div class="bar"><i style="width:${Math.min(100,p.v*100/p.g)}%"></i></div></div><button class="act${full?" full":""}" data-act="hit" data-id="${h.id}" aria-label="Registrar">${btn}</button></div>`}
 function hit(h,d=D){
   if(h.kind==="check"){setV(h,d,V(h,d)?0:1);if(V(h,d))cheer(h,d);return}
-  if(h.kind==="time"){T.h=h.id;go("timer");return}
   if(isQ(h)){openSheet({t:"hab",id:h.id});return}
   const was=prog(h,d);setV(h,d,V(h,d)+(h.step||1));const now=prog(h,d);if(was.v<was.g&&now.v>=now.g)cheer(h,d)}
 function cheer(h,d){const p=prog(h,d);if(p.v>=p.g){const s=streak(h);toast(s>1?`¡Meta cumplida! Racha de ${s} ${h.per==="week"?"semanas":"días"} 🔥`:"¡Meta cumplida! 🎉");navigator.vibrate&&navigator.vibrate(20)}}
@@ -116,7 +115,7 @@ function vVistazo(){let s=head("Vistazo","Todo de un golpe, para hoy.");const hs
   s+=`<div class="wg">`+hs.map(h=>{let v,segs,btn;
     if(isQ(h)){v=since(h).txt;segs=`<div class="segs"><i class="on"></i></div>`;btn=IC.edit}
     else{const p=prog(h,d),n=p.g<=12?p.g:10,on=Math.min(n,Math.floor(p.v/p.g*n+1e-9));v=`${fmtV(h,p.v)} / ${h.kind==="time"?fmtMin(p.g):nf.format(p.g)}`;
-      segs=`<div class="segs">${Array.from({length:n},(_,i)=>`<i class="${i<on?"on":""}"></i>`).join("")}</div>`;btn=h.kind==="check"?IC.check:h.kind==="time"?IC.play:IC.plus}
+      segs=`<div class="segs">${Array.from({length:n},(_,i)=>`<i class="${i<on?"on":""}"></i>`).join("")}</div>`;btn=h.kind==="check"?IC.check:IC.plus}
     return`<div class="wr" ${cv(h)}><div class="wn" data-act="open" data-id="${h.id}">${h.emoji?esc(h.emoji):""}<span>${esc(h.name)}</span></div><div class="wv" data-act="open" data-id="${h.id}">${v}${segs}</div><button class="wb" data-act="${isQ(h)?"open":"hitT"}" data-id="${h.id}" aria-label="Registrar">${btn}</button></div>`}).join("")+`</div>`;
   s+=`<p class="sub" style="text-align:center;margin-top:14px">Consejo: instala la app en tu pantalla de inicio y abre esta vista para registrar todo en segundos.</p>`;
   return s}
@@ -168,38 +167,28 @@ function yGrid(h,y){const a=`${y}-01-01`,b=`${y}-12-31`,t=today(),s0=start(h);le
   for(let d=a;d<=b;d=addD(d,1)){const fut=d>t||d<s0;s+=`<i class="${fut?"f":"l"+lvl(h,d)}${d===t?" t":""}"></i>`}
   s+=`</div><div class="mons">${Array.from({length:12},(_,i)=>`<span>${new Date(y,i,1).toLocaleDateString("es-MX",{month:"short"}).replace(".","")}</span>`).join("")}</div>`;return s}
 
-// ================= temporizador =================
-const TK="mh.timer";
-let T=(()=>{try{return JSON.parse(localStorage.getItem(TK))||null}catch(e){return null}})()||{mode:"cd",h:"",dur:25,st:null,acc:0,ev:[],hist:[]};
-const tSave=()=>localStorage.setItem(TK,JSON.stringify(T));
-const el=()=>T.acc+(T.st?Date.now()-T.st:0);
-const timeH=()=>H().filter(h=>h.kind==="time"||h.kind==="check");
-function tStart(){if(!T.day)T.day=today();T.ev.push([T.acc?"Reanudar":"Inicio",Date.now()]);T.st=Date.now();tSave();render()}
-function tPause(){if(!T.st)return;T.acc+=Date.now()-T.st;T.st=null;T.ev.push(["Pausa",Date.now()]);tSave();render()}
-function tFinish(keep,auto){let ms=el();if(T.mode==="cd")ms=Math.min(ms,T.dur*6e4);const h=hab(T.h);let msg="";
-  if(keep&&ms>=3e4){const m=Math.max(1,Math.round(ms/6e4));T.hist.unshift({h:T.h,m,end:Date.now()});T.hist=T.hist.slice(0,6);
-    if(h&&!h.arch){const d=T.day||today();if(h.kind==="time")setV(h,d,V(h,d)+m);else setV(h,d,1);msg=`Guardé ${fmtMin(m)} en ${h.name}.`;cheer(h,d)}else msg=`Sesión de ${fmtMin(m)} terminada.`}
-  T.st=null;T.acc=0;T.ev=[];T.day=null;tSave();render();if(auto){beep();navigator.vibrate&&navigator.vibrate([200,100,200]);msg="¡Tiempo! "+msg}if(msg)toast(msg)}
-function beep(){try{const c=new(window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(t=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=880;o.connect(g);g.connect(c.destination);g.gain.setValueAtTime(.001,c.currentTime+t);g.gain.exponentialRampToValueAtTime(.3,c.currentTime+t+.02);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+t+.3);o.start(c.currentTime+t);o.stop(c.currentTime+t+.32)})}catch(e){}}
-const clock=ms=>{const s=Math.max(0,Math.round(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+":"+pad(m):m)+":"+pad(x)};
-function tick(){const run=!!T.st;if(T.mode==="cd"&&run&&el()>=T.dur*6e4){tFinish(true,true);return}
-  const e=$("tm");if(!e)return;const ms=el(),cd=T.mode==="cd";e.textContent=clock(cd?T.dur*6e4-ms:ms);
-  const r=$("rg");if(r){const f=cd?Math.min(1,ms/(T.dur*6e4)):(ms%36e5)/36e5;r.style.strokeDashoffset=String(722.6*(1-f))}}
-setInterval(()=>{if(T.st)tick()},250);
-function vTimer(){const hs=timeH(),h=hab(T.h),c=h?h.color:"#8c3446",run=!!T.st,act=run||T.acc>0,cd=T.mode==="cd";
-  if(T.h&&!hs.some(x=>x.id===T.h)&&!act)T.h="";
-  let s=head("Temporizador","Enfócate. Al terminar se suma a tu hábito.",false);
-  s+=`<div class="card" style="--c:${esc(c)}"><div class="seg"><button data-act="tmode" data-m="sw" aria-pressed="${!cd}" ${act?"disabled":""}>Cronómetro</button><button data-act="tmode" data-m="cd" aria-pressed="${cd}" ${act?"disabled":""}>Cuenta regresiva</button></div>
-  <label style="margin-top:12px">Hábito<select id="th" ${act?"disabled":""}><option value="">Sin hábito</option>${hs.map(x=>`<option value="${x.id}" ${x.id===T.h?"selected":""}>${x.emoji?esc(x.emoji)+" ":""}${esc(x.name)}</option>`).join("")}</select></label>
-  ${cd&&!act?`<div class="mins">${[5,10,15,25,30,45,60,90].map(m=>`<button data-act="tdur" data-m="${m}" aria-pressed="${T.dur===m}">${m} min</button>`).join("")}<button data-act="tdurx">Otro…</button></div>`:""}
-  <div class="ring"><svg viewBox="0 0 250 250"><circle cx="125" cy="125" r="115" fill="none" stroke="var(--empty)" stroke-width="9"/><circle id="rg" cx="125" cy="125" r="115" fill="none" stroke="${esc(c)}" stroke-width="9" stroke-linecap="round" stroke-dasharray="722.6" stroke-dashoffset="722.6"/></svg>
-  <div class="in"><div class="tm" id="tm">0:00</div><div class="lb">${cd?"⏱ "+fmtMin(T.dur):run?"en marcha":act?"en pausa":"listo"}</div></div></div>
-  <div class="ctl">${!act?`<button class="pri" style="grid-column:1/-1" data-act="tgo">Iniciar</button>`:`<button class="wine" data-act="tstop">Terminar</button>${run?`<button class="pri" data-act="tpause">Pausar</button>`:`<button class="pri" data-act="tgo">Reanudar</button>`}<button class="lnk" style="grid-column:1/-1" data-act="tdiscard">Descartar sin guardar</button>`}</div>
-  ${T.ev.length?`<div class="log">${T.ev.map(([k,ts])=>`<div><span>${new Date(ts).toLocaleString("es-MX",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</span><b>${k}</b></div>`).join("")}</div>`:""}</div>`;
-  if(T.hist.length)s+=`<div class="sec">Últimas sesiones</div><div class="card log" style="margin:0">${T.hist.map(x=>{const hh=hab(x.h);return`<div><span>${hh?esc((hh.emoji?hh.emoji+" ":"")+hh.name):"Sin hábito"} · ${new Date(x.end).toLocaleString("es-MX",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</span><b>${fmtMin(x.m)}</b></div>`}).join("")}</div>`;
-  if(!hs.length)s+=`<p class="sub" style="text-align:center">Crea un hábito de tipo «Tiempo» (leer, estudiar…) para que el tiempo se sume solo.</p>`;
+// ================= calendario =================
+let CM=today().slice(0,7),CF="";
+function vCal(){const hs=H();let s=head("Calendario","Toca un día para ver o cambiar lo que hiciste.",false);
+  if(!hs.length)return s+empty();
+  if(CF&&!hs.some(h=>h.id===CF))CF="";
+  const[y,m]=CM.split("-").map(Number),first=`${CM}-01`,t=today(),nd=new Date(y,m,0).getDate(),lead=(pd(first).getDay()+6)%7;
+  const mn=new Date(y,m-1,1).toLocaleDateString("es-MX",{month:"long"}),title=mn[0].toUpperCase()+mn.slice(1)+" "+y;
+  s+=`<div class="yr"><button data-act="cm" data-n="-1" aria-label="Mes anterior">‹</button><b style="min-width:190px">${title}</b><button data-act="cm" data-n="1" aria-label="Mes siguiente" ${CM>=t.slice(0,7)?"disabled":""}>›</button></div>`;
+  s+=`<div class="flt"><button data-act="cf" data-id="" aria-pressed="${!CF}">Todos</button>${hs.map(h=>`<button ${cv(h)} data-act="cf" data-id="${h.id}" aria-pressed="${CF===h.id}">${h.emoji?esc(h.emoji)+" ":""}${esc(h.name)}</button>`).join("")}</div>`;
+  const fh=CF&&hab(CF),dl=hs.filter(h=>!isQ(h)&&h.per!=="week");
+  let cells=DN.map(n=>`<span class="cw">${n}</span>`).join("")+`<span></span>`.repeat(lead),perf=0,some=0;
+  for(let i=1;i<=nd;i++){const d=`${CM}-${pad(i)}`,fut=d>t;let cls="",st="",extra="",tt="";
+    if(!fut){if(fh){const l=lvl(fh,d);cls="l"+l;st=cv(fh);const v=V(fh,d);if(!isQ(fh)&&v)extra=`<small>${fh.kind==="time"?fmtMin(v).replace(" min","m"):fh.kind==="check"?"✓":nf.format(v)}</small>`;if(l)some++;if(l===4)perf++}
+      else{const act=dl.filter(h=>start(h)<=d),met=act.filter(h=>dayMet(h,d)).length,p=act.length?met/act.length:0;
+        const done=hs.filter(h=>!isQ(h)&&V(h,d)>0);if(done.length)some++;if(act.length&&met===act.length)perf++;
+        cls="l"+(!act.length?(done.length?2:0):p>=1?4:p>=.67?3:p>=.34?2:p>0?1:0);st='style="--c:var(--wine)"';
+        extra=done.length?`<span class="dots">${done.slice(0,5).map(h=>`<i style="background:${esc(h.color)}"></i>`).join("")}</span>`:"";}}
+    cells+=`<button class="cd ${fut?"fu":cls}${d===t?" td":""}" ${st} data-act="cday" data-d="${d}" ${fut?"disabled":""}><b>${i}</b>${extra}</button>`}
+  s+=`<div class="card"><div class="cal">${cells}</div></div>`;
+  s+=`<div class="tiles" style="grid-template-columns:1fr 1fr"><div class="card"><small>${fh?"Días con meta cumplida":"Días perfectos"}</small><b>${perf}</b><span>${fh?"en este mes":"todas tus metas diarias"}</span></div><div class="card"><small>Días con algo hecho</small><b>${some}</b><span>en este mes</span></div></div>`;
+  s+=`<p class="sub" style="text-align:center">${fh?"Más color, más cerca de la meta de ese día.":"Más color, más metas diarias cumplidas ese día. Los puntitos son los hábitos que registraste."}</p>`;
   return s}
-
 // ================= ajustes =================
 function vAjustes(){let s=head("Ajustes","",false);
   s+=Sync.card();
@@ -223,7 +212,7 @@ function sHab(){const h=hab(sheet.id);if(!h){sheet=null;return""}const d=D,y=new
   if(isQ(h)){const q=since(h);s+=`<div class="card" style="text-align:center"><p class="sub" style="margin:0">Llevas</p><b style="font-size:30px">${q.txt}</b><p class="sub">sin hacerlo. ¡Sigue así!</p><button class="wine" style="margin-top:12px" data-act="relapse" data-id="${h.id}">Recaí, reiniciar contador</button></div>`}
   else{const v=V(h,d);s+=`<div class="card" ${cv(h)}><h3 style="margin-bottom:10px">${dayLbl(d)}</h3>`;
     if(h.kind==="check")s+=`<button class="${v?"pri":""}" style="width:100%;min-height:52px" data-act="hitS" data-id="${h.id}">${v?"✓ Hecho (tocar para quitar)":"Marcar como hecho"}</button>`;
-    else s+=`<div class="stp"><button data-act="stp" data-id="${h.id}" data-n="-1" aria-label="Menos">−</button><input id="sv" inputmode="decimal" value="${v}" aria-label="Valor"><button data-act="stp" data-id="${h.id}" data-n="1" aria-label="Más">+</button></div><p class="sub" style="text-align:center">${h.kind==="time"?"minutos":esc(h.unit||"")} · meta ${h.kind==="time"?fmtMin(h.goal):nf.format(h.goal)+unitOf(h,h.goal)}${h.per==="week"?" a la semana":" al día"}</p>${h.kind==="time"?`<button style="width:100%;margin-top:8px" data-act="totimer" data-id="${h.id}">Abrir temporizador</button>`:""}`;
+    else s+=`<div class="stp"><button data-act="stp" data-id="${h.id}" data-n="-1" aria-label="Menos">−</button><input id="sv" inputmode="decimal" value="${v}" aria-label="Valor"><button data-act="stp" data-id="${h.id}" data-n="1" aria-label="Más">+</button></div><p class="sub" style="text-align:center">${h.kind==="time"?"minutos":esc(h.unit||"")} · meta ${h.kind==="time"?fmtMin(h.goal):nf.format(h.goal)+unitOf(h,h.goal)}${h.per==="week"?" a la semana":" al día"}</p>`;
     s+=`</div>`}
   s+=`<div class="card" ${cv(h)}><h3 style="margin-bottom:10px">${y}</h3>${yGrid(h,y)}</div>`;
   s+=`<div class="row"><button class="sp" data-act="edit" data-id="${h.id}">Editar</button><button class="sp" data-act="arch" data-id="${h.id}">Archivar</button><button class="sp" style="color:var(--bad)" data-act="delh" data-id="${h.id}">Borrar</button></div>`;
@@ -257,7 +246,7 @@ let armed={};const sure=(k,m)=>{if(armed[k]&&Date.now()-armed[k]<4000)return tru
 
 // ================= eventos =================
 function go(t){tab=t;if(location.hash!=="#"+t)history.replaceState(null,"","#"+t);sheet=null;scrollTo(0,0);render()}
-addEventListener("hashchange",()=>{const t=location.hash.slice(1);if(["hoy","vistazo","anio","timer","ajustes"].includes(t)&&t!==tab){tab=t;sheet=null;render()}});
+addEventListener("hashchange",()=>{const t=location.hash.slice(1);if(["hoy","vistazo","anio","cal","ajustes"].includes(t)&&t!==tab){tab=t;sheet=null;render()}});
 document.addEventListener("click",e=>{
   if(e.target.id==="sheet")return closeSheet();
   const a=e.target.closest("[data-act]");if(!a)return;const k=a.dataset.act,id=a.dataset.id,h=id&&hab(id);
@@ -273,7 +262,9 @@ document.addEventListener("click",e=>{
     case"hitT":if(h)hit(h,today());break;
     case"hitS":if(h)hit(h);break;
     case"stp":if(h){const n=+a.dataset.n,cur=V(h,D);setV(h,D,cur+n*(h.step||1));if(n>0)cheer(h,D)}break;
-    case"totimer":T.h=id;go("timer");break;
+    case"cm":{const[y,m]=CM.split("-").map(Number),d=new Date(y,m-1+(+a.dataset.n),1);CM=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;render();break}
+    case"cf":CF=id||"";render();break;
+    case"cday":D=a.dataset.d;go("hoy");break;
     case"relapse":if(h&&sure("rl"+id,"Toca otra vez para reiniciar el contador.")){setV(h,today(),V(h,today())+1);put("habits",{...h,since:Date.now()});toast("Contador reiniciado. Mañana es otro día 💪")}break;
     case"edit":openSheet({t:"form",id});break;
     case"arch":if(h){put("habits",{...h,arch:true});closeSheet();toast("Archivado. Lo recuperas en Ajustes.")}break;
@@ -286,13 +277,6 @@ document.addEventListener("click",e=>{
     case"per":PER=a.dataset.p==="y"?"y":+a.dataset.p;render();break;
     case"tip":toast(a.dataset.t);break;
     case"yr":Y+=+a.dataset.n;render();break;
-    case"tmode":T.mode=a.dataset.m;tSave();render();break;
-    case"tdur":T.dur=+a.dataset.m;tSave();render();break;
-    case"tdurx":{const m=parseInt(prompt("¿Cuántos minutos?",T.dur),10);if(m>0&&m<=600){T.dur=m;tSave();render()}break}
-    case"tgo":tStart();break;
-    case"tpause":tPause();break;
-    case"tstop":tFinish(true);break;
-    case"tdiscard":if(sure("td","Toca otra vez para descartar esta sesión.")){T.st=null;T.acc=0;T.ev=[];T.day=null;tSave();render()}break;
     case"export":exportar();break;
     case"lock":location.reload();break;
     case"ghNow":Sync.now(true);break;
@@ -301,12 +285,11 @@ document.addEventListener("click",e=>{
     case"ghOff":Sync.off();break;
   }});
 document.addEventListener("change",e=>{const t=e.target;
-  if(t.id==="th"){T.h=t.value;tSave();render()}
   if(t.id==="sv"&&sheet&&sheet.t==="hab"){const h=hab(sheet.id),v=parseFloat(t.value.replace(",","."));if(h&&v>=0){setV(h,D,v);cheer(h,D)}}});
 document.addEventListener("submit",e=>{e.preventDefault();const f=e.target;
   if(f.id==="fh")submitHabit(f);else if(f.id==="fgh")Sync.connect(f);else if(f.id==="fghpw")Sync.adopt(f)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sheet)closeSheet()});
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&loaded){if(D!==today()&&tab==="hoy"&&!sheet){/* nuevo día */}tick();render()}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&loaded){render()}});
 
 // ================= guardado en el dispositivo (sin contraseña) =================
 const Vault=(()=>{
@@ -377,7 +360,6 @@ const Sync=(()=>{
 
 // ================= arranque =================
 (async()=>{const o=Vault.load();R={habits:[],logs:[],set:null,gone:{},...(o||{})};
-  const t=location.hash.slice(1);if(["hoy","vistazo","anio","timer","ajustes"].includes(t))tab=t;
+  const t=location.hash.slice(1);if(["hoy","vistazo","anio","cal","ajustes"].includes(t))tab=t;
   loaded=true;bump();$("tabs").hidden=false;
-  if(T.mode==="cd"&&T.st&&el()>=T.dur*6e4)tFinish(true,false);
   render();Sync.start()})();

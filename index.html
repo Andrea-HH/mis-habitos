@@ -99,6 +99,16 @@ main{max-width:640px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 16
 .cb.hi i{background:var(--wine);opacity:1}.cb:hover i{opacity:1}
 .cl2{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:2px;font-size:10px;color:var(--mut);text-align:center;margin-top:4px;text-transform:capitalize}.cl2 span{overflow:visible;white-space:nowrap}
 .hs{cursor:pointer}.hs .yh{margin-bottom:6px}.mini{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin-top:8px}.mini b{color:var(--ink)}
+/* calendario */
+.flt{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:none}.flt::-webkit-scrollbar{display:none}
+.flt button{border-radius:999px;min-height:36px;font-size:14px;flex:none}.flt button[aria-pressed=true]{background:var(--acc);color:var(--acci);border-color:var(--acc)}
+.flt button[style][aria-pressed=true]{background:var(--c);border-color:var(--c);color:#fff}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cw{text-align:center;font-size:12px;color:var(--mut);font-weight:600;padding-bottom:4px}
+.cd{aspect-ratio:1;min-height:0;padding:2px;border:0;border-radius:10px;background:var(--empty);display:grid;place-content:center;justify-items:center;gap:1px;font-weight:600;line-height:1}
+.cd b{font-size:15px}.cd small{font-size:10px;font-weight:700}.cd.fu{background:none;color:var(--mut);opacity:.5}
+.cd.l1{background:color-mix(in srgb,var(--c) 25%,var(--empty))}.cd.l2{background:color-mix(in srgb,var(--c) 48%,var(--empty))}.cd.l3,.cd.l4{color:#fff}.cd.l3{background:color-mix(in srgb,var(--c) 75%,var(--empty))}.cd.l4{background:var(--c)}
+.cd.td{outline:2px solid var(--ink);outline-offset:1px}
+.dots{display:flex;gap:2px;justify-content:center}.dots i{width:5px;height:5px;border-radius:50%;box-shadow:0 0 0 1px #fff8}
 /* temporizador */
 .ring{position:relative;width:min(72vw,270px);aspect-ratio:1;margin:18px auto}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
@@ -144,11 +154,11 @@ nav.tabs a svg{width:24px;height:24px}nav.tabs a[aria-current=page]{color:var(--
 <a href="#hoy" data-t="hoy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Hoy</a>
 <a href="#vistazo" data-t="vistazo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 9h8M8 12h5M8 15h7"/></svg>Vistazo</a>
 <a href="#anio" data-t="anio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 20V13M10 20V6M15 20v-9M20 20V9"/></svg>Estadísticas</a>
-<a href="#timer" data-t="timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M10 2.5h4"/></svg>Temporizador</a>
+<a href="#cal" data-t="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="8.5" cy="14.5" r=".6" fill="currentColor"/><circle cx="12" cy="14.5" r=".6" fill="currentColor"/><circle cx="15.5" cy="14.5" r=".6" fill="currentColor"/></svg>Calendario</a>
 <a href="#ajustes" data-t="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Ajustes</a>
 </div></nav>
 <div id="toast" hidden></div>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
 </body>
 </html>
