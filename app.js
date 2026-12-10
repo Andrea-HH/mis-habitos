@@ -14,7 +14,14 @@ const val=(f,n)=>(f.elements[n]&&f.elements[n].value||"").trim();
 const ferr=(f,m)=>{const e=f.querySelector(".err");if(e)e.textContent=m};
 let tt;function toast(m){const e=$("toast");e.textContent=m;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3200)}
 function say(){} // mensajes de estado de guardado (se muestran en Ajustes)
+// horas: se guardan como minutos desde el mediodía (+1), así una noche que pasa de las 12 sigue siendo la misma noche
+const toEnc=(hh,mm)=>((hh*60+mm-720+1440)%1440)+1;
+const fromEnc=v=>{const m=(Math.round(v)-1+720)%1440;return[Math.floor(m/60),m%60]};
+const hhmm=v=>{const[a,b]=fromEnc(v);return pad(a)+":"+pad(b)};
+const fmtClock=v=>{const[a,b]=fromEnc(v);return new Date(2000,0,1,a,b).toLocaleTimeString("es-MX",{hour:"numeric",minute:"2-digit"})};
+const encIn=str=>{const[a,b]=(str||"").split(":").map(Number);return isNaN(a)?0:toEnc(a,b||0)};
 const IC={
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
   plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
   play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
@@ -23,7 +30,7 @@ const IC={
   edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h11M4 12h8M4 17h6M14 19l1-4 5-5 3 3-5 5z"/></svg>'
 };
 const COLORS=[["Marino","#2e4472"],["Vino","#8c3446"],["Melón","#ee9a6f"],["Salvia","#6f9e80"],["Lavanda","#9486c4"],["Mostaza","#d4a23a"],["Petróleo","#2f7c80"],["Rosa palo","#d68a9c"],["Cielo","#6a9fd2"],["Grafito","#5a5f6b"]];
-const KINDS={check:["Marcar hecho","Lo hiciste o no (levantarte temprano)"],count:["Contar","Vasos, pasos, páginas…"],time:["Tiempo","Minutos (leer, estudiar, meditar)"],quit:["Dejar un hábito","Cuenta los días sin hacerlo"]};
+const KINDS={check:["Marcar hecho","Lo hiciste o no (levantarte temprano)"],count:["Contar","Vasos, pasos, páginas…"],time:["Tiempo","Minutos (leer, estudiar, meditar)"],quit:["Dejar un hábito","Cuenta los días sin hacerlo"],clock:["Hora","A qué hora te dormiste o despertaste"]};
 const TPL=[
   {name:"Tomar agua",emoji:"💧",color:"#6a9fd2",kind:"count",goal:8,unit:"vasos",step:1,per:"day"},
   {name:"Pasos",emoji:"👟",color:"#6f9e80",kind:"count",goal:10000,unit:"pasos",step:1000,per:"day"},
@@ -33,6 +40,7 @@ const TPL=[
   {name:"Levantarme temprano",emoji:"☀️",color:"#d4a23a",kind:"check",goal:1,per:"day"},
   {name:"Estudiar",emoji:"🎓",color:"#2e4472",kind:"time",goal:180,per:"day",step:15},
   {name:"Diario",emoji:"📝",color:"#d68a9c",kind:"check",goal:3,per:"week"},
+  {name:"Dormir temprano",emoji:"🌙",color:"#2e4472",kind:"clock",goal:toEnc(23,0),per:"day"},
   {name:"Sin refresco",emoji:"🥤",color:"#5a5f6b",kind:"quit"}
 ];
 
@@ -50,9 +58,10 @@ function setV(h,d,v){v=Math.max(0,Math.round(v*100)/100);put("logs",{id:h.id+"|"
 const start=h=>{const f=FIRST[h.id];return f&&f<h.c?f:h.c};
 
 // ================= metas y rachas =================
-const isQ=h=>h.kind==="quit";
+const isQ=h=>h.kind==="quit",isC=h=>h.kind==="clock";
+function clockDay(h){const n=new Date(),t=today();return n.getHours()<12&&(h.goal||0)<=720?addD(t,-1):t}
 function wSum(h,ws){let s=0;for(let i=0;i<7;i++){const v=V(h,addD(ws,i));s+=h.kind==="check"?(v>0?1:0):v}return s}
-function dayMet(h,d){if(isQ(h))return d>=h.c&&d<=today()&&!V(h,d);return V(h,d)>=(h.goal||1)}
+function dayMet(h,d){if(isQ(h))return d>=h.c&&d<=today()&&!V(h,d);if(isC(h)){const v=V(h,d);return v>0&&v<=(h.goal||1440)}return V(h,d)>=(h.goal||1)}
 const weekMet=(h,ws)=>wSum(h,ws)>=(h.goal||1);
 function streak(h){const t=today();let n=0;
   if(h.per==="week"){let w=wk(t);if(!weekMet(h,w))w=addD(w,-7);while(n<1000&&weekMet(h,w)){n++;w=addD(w,-7)}return n}
@@ -66,12 +75,13 @@ function pctR(h,a0,b0){const t=today();let a=start(h)>a0?start(h):a0,b=t<b0?t:b0
   return tot?Math.round(met*100/tot):null}
 const pct=(h,y)=>pctR(h,`${y}-01-01`,`${y}-12-31`);
 function fmtMin(m){m=Math.round(m);if(m<60)return m+" min";const h=Math.floor(m/60),r=m%60;return h+" h"+(r?" "+r+" min":"")}
-function fmtV(h,v){return h.kind==="time"?fmtMin(v):nf.format(v)}
+function fmtV(h,v){return isC(h)?fmtClock(v):h.kind==="time"?fmtMin(v):nf.format(v)}
 function unitOf(h,n){if(h.kind==="time")return"";if(h.kind==="check")return n===1?" vez":" veces";return h.unit?" "+h.unit:""}
 function goalTxt(h){if(isQ(h))return"Dejar de hacerlo";const g=h.goal||1,p=h.per==="week"?" a la semana":" al día";
+  if(isC(h))return"Antes de las "+fmtClock(h.goal||1440);
   if(h.kind==="check")return h.per==="week"?`${g} ${g===1?"vez":"veces"} a la semana`:"Todos los días";
   return(h.kind==="time"?fmtMin(g):nf.format(g)+unitOf(h,g))+p}
-function prog(h,d){if(h.per==="week"){const s=wSum(h,wk(d));return{v:s,g:h.goal||1}}return{v:V(h,d),g:h.goal||1}}
+function prog(h,d){if(isC(h))return{v:dayMet(h,d)?1:V(h,d)?.5:0,g:1};if(h.per==="week"){const s=wSum(h,wk(d));return{v:s,g:h.goal||1}}return{v:V(h,d),g:h.goal||1}}
 function since(h){const ms=Date.now()-(h.since||pd(h.c).getTime());const dd=Math.floor(ms/864e5),hh=Math.floor(ms%864e5/36e5);return{dd,hh,txt:`${dd} ${dd===1?"día":"días"}, ${hh} ${hh===1?"hora":"horas"}`}}
 
 // ================= vista =================
@@ -100,6 +110,7 @@ function vHoy(){const t=today(),ws=wk(D);let s=head("Mis hábitos",pd(D).toLocal
 function empty(){return`<div class="card empty"><h2>Empieza con un hábito</h2><p>Elige uno de estos o crea el tuyo con el botón +.</p><div class="tpl">${TPL.map((t,i)=>`<button data-act="tpl" data-i="${i}">${t.emoji} ${esc(t.name)}</button>`).join("")}</div></div>`}
 function card(h){const name=`${h.emoji?esc(h.emoji)+" ":""}${esc(h.name)}`;
   if(isQ(h)){const q=since(h);return`<div class="hb" ${cv(h)} data-act="open" data-id="${h.id}"><div class="tx"><span class="tag"><span class="chip">${name}</span>${fire(h)}</span><span class="pv">Llevas <b>${q.txt}</b> sin hacerlo</span></div><button class="act full" data-act="open" data-id="${h.id}" aria-label="Ver">${IC.shield}</button></div>`}
+  if(isC(h)){const v=V(h,D),ok=dayMet(h,D),lb=dayLbl(D);return`<div class="hb${ok?" done":""}" ${cv(h)} data-act="open" data-id="${h.id}"><div class="tx"><span class="tag"><span class="chip">${name}</span>${fire(h)}</span><span class="pv">${lb==="Hoy"?"Hoy":lb}, ${v?`<b>${fmtClock(v)}</b>`:"sin registrar"} · meta antes de las ${fmtClock(h.goal)}</span><div class="bar"><i style="width:${ok?100:v?50:0}%"></i></div></div><button class="act${v?" full":""}" data-act="hit" data-id="${h.id}" aria-label="Registrar la hora de ahora">${IC.clock}</button></div>`}
   const p=prog(h,D),done=p.v>=p.g,lbl=h.per==="week"?(wk(D)===wk(today())?"Esta semana":"Esa semana"):dayLbl(D);
   const txt=h.kind==="check"&&h.per!=="week"?(done?"hecho":"pendiente"):`<b>${fmtV(h,p.v)}</b> / ${h.kind==="time"?fmtMin(p.g):nf.format(p.g)+unitOf(h,p.g)}`;
   const btn=h.kind==="check"?(h.per==="week"?(V(h,D)?IC.check:IC.plus):IC.check):IC.plus;
@@ -108,12 +119,14 @@ function card(h){const name=`${h.emoji?esc(h.emoji)+" ":""}${esc(h.name)}`;
 function hit(h,d=D){
   if(h.kind==="check"){setV(h,d,V(h,d)?0:1);if(V(h,d))cheer(h,d);return}
   if(isQ(h)){openSheet({t:"hab",id:h.id});return}
+  if(isC(h)){const cd=clockDay(h);if(d!==today()&&d!==cd||V(h,cd)){openSheet({t:"hab",id:h.id});return}const n=new Date();setV(h,cd,toEnc(n.getHours(),n.getMinutes()));toast(`Registré ${fmtClock(V(h,cd))}${cd!==today()?" (cuenta para la noche de ayer)":""}.`);if(dayMet(h,cd))cheer(h,cd);return}
   const was=prog(h,d);setV(h,d,V(h,d)+(h.step||1));const now=prog(h,d);if(was.v<was.g&&now.v>=now.g)cheer(h,d)}
 function cheer(h,d){const p=prog(h,d);if(p.v>=p.g){const s=streak(h);toast(s>1?`¡Meta cumplida! Racha de ${s} ${h.per==="week"?"semanas":"días"} 🔥`:"¡Meta cumplida! 🎉");navigator.vibrate&&navigator.vibrate(20)}}
 
 function vVistazo(){let s=head("Vistazo","Todo de un golpe, para hoy.");const hs=H();if(!hs.length)return s+empty();const d=today();
   s+=`<div class="wg">`+hs.map(h=>{let v,segs,btn;
     if(isQ(h)){v=since(h).txt;segs=`<div class="segs"><i class="on"></i></div>`;btn=IC.edit}
+    else if(isC(h)){const cd=clockDay(h),x=V(h,cd);v=`${x?fmtClock(x):"–"} / ${fmtClock(h.goal)}`;segs=`<div class="segs"><i class="${dayMet(h,cd)?"on":""}"></i></div>`;btn=IC.clock}
     else{const p=prog(h,d),n=p.g<=12?p.g:10,on=Math.min(n,Math.floor(p.v/p.g*n+1e-9));v=`${fmtV(h,p.v)} / ${h.kind==="time"?fmtMin(p.g):nf.format(p.g)}`;
       segs=`<div class="segs">${Array.from({length:n},(_,i)=>`<i class="${i<on?"on":""}"></i>`).join("")}</div>`;btn=h.kind==="check"?IC.check:IC.plus}
     return`<div class="wr" ${cv(h)}><div class="wn" data-act="open" data-id="${h.id}">${h.emoji?esc(h.emoji):""}<span>${esc(h.name)}</span></div><div class="wv" data-act="open" data-id="${h.id}">${v}${segs}</div><button class="wb" data-act="${isQ(h)?"open":"hitT"}" data-id="${h.id}" aria-label="Registrar">${btn}</button></div>`}).join("")+`</div>`;
@@ -149,7 +162,8 @@ function vStats(){let s=head("Estadísticas","",false);
   // por hábito
   s+=`<div class="sec">Por hábito</div>`;
   s+=hs.map(h=>{const p=pctR(h,a,b);let tot="",avgT="";
-    if(!isQ(h)){let sum=0,n=0;for(let d=a>start(h)?a:start(h);d<=b;d=addD(d,1)){sum+=V(h,d);n++}
+    if(isC(h)){let sum=0,n=0;for(let d=a;d<=b;d=addD(d,1)){const v=V(h,d);if(v){sum+=v;n++}}tot=`${n} ${n===1?"registro":"registros"}`;if(n)avgT=`en promedio ${fmtClock(sum/n)}`}
+    else if(!isQ(h)){let sum=0,n=0;for(let d=a>start(h)?a:start(h);d<=b;d=addD(d,1)){sum+=V(h,d);n++}
       if(h.kind==="check"){tot=`${sum} ${sum===1?"vez":"veces"}`}else{tot=fmtV(h,sum)+(h.kind==="count"&&h.unit?" "+esc(h.unit):"");if(n)avgT=`${h.kind==="time"?fmtMin(sum/n):nf.format(sum/n>=100?Math.round(sum/n):Math.round(sum/n*10)/10)+(h.unit?" "+esc(h.unit):"")} al día`}}
     else{const q=since(h);tot=q.txt+" sin hacerlo";const rl=R.logs.filter(l=>l.h===h.id&&l.d>=a&&l.d<=b&&l.v>0).length;avgT=rl?`${rl} ${rl===1?"recaída":"recaídas"} en el periodo`:"sin recaídas en el periodo"}
     return`<div class="card hs" ${cv(h)} data-act="open" data-id="${h.id}"><div class="yh"><h3>${h.emoji?esc(h.emoji)+" ":""}${esc(h.name)}</h3><span class="pv"><b>${p==null?"–":p+"%"}</b></span></div><div class="bar"><i style="width:${p||0}%"></i></div><div class="mini"><span>Racha <b>${streak(h)}</b></span><span>Mejor <b>${best(h)}</b></span><span>Total <b>${tot}</b></span>${avgT?`<span>${avgT}</span>`:""}</div></div>`}).join("");
@@ -160,7 +174,7 @@ function vAnio(){let s=`<p class="sub" style="text-align:center;margin:0">Cada c
   s+=`<div class="yr"><button data-act="yr" data-n="-1" aria-label="Año anterior">‹</button><b>${Y}</b><button data-act="yr" data-n="1" aria-label="Año siguiente" ${Y>=new Date().getFullYear()?"disabled":""}>›</button></div>`;
   const hs=H();if(!hs.length)return s+empty();
   return s+hs.map(h=>{const p=pct(h,Y);return`<div class="card" ${cv(h)} data-act="open" data-id="${h.id}" style="--c:${esc(h.color)};cursor:pointer"><div class="yh"><h3>${h.emoji?esc(h.emoji)+" ":""}${esc(h.name)} <span>· ${esc(goalTxt(h))}</span></h3><span class="pc">${p==null?"–":p+"%"}</span></div>${yGrid(h,Y)}</div>`}).join("")}
-function lvl(h,d){if(isQ(h))return dayMet(h,d)?4:0;const v=V(h,d);if(!v)return 0;
+function lvl(h,d){if(isQ(h))return dayMet(h,d)?4:0;if(isC(h))return dayMet(h,d)?4:V(h,d)?2:0;const v=V(h,d);if(!v)return 0;
   if(h.per==="week")return weekMet(h,wk(d))?4:2;const f=v/(h.goal||1);return f>=1?4:f>=.67?3:f>=.34?2:1}
 function yGrid(h,y){const a=`${y}-01-01`,b=`${y}-12-31`,t=today(),s0=start(h);let s=`<div class="grid">`;const lead=(pd(a).getDay()+6)%7;
   for(let i=0;i<lead;i++)s+=`<i class="e0"></i>`;
@@ -179,7 +193,7 @@ function vCal(){const hs=H();let s=head("Calendario","Toca un día para ver o ca
   const fh=CF&&hab(CF),dl=hs.filter(h=>!isQ(h)&&h.per!=="week");
   let cells=DN.map(n=>`<span class="cw">${n}</span>`).join("")+`<span></span>`.repeat(lead),perf=0,some=0;
   for(let i=1;i<=nd;i++){const d=`${CM}-${pad(i)}`,fut=d>t;let cls="",st="",extra="",tt="";
-    if(!fut){if(fh){const l=lvl(fh,d);cls="l"+l;st=cv(fh);const v=V(fh,d);if(!isQ(fh)&&v)extra=`<small>${fh.kind==="time"?fmtMin(v).replace(" min","m"):fh.kind==="check"?"✓":nf.format(v)}</small>`;if(l)some++;if(l===4)perf++}
+    if(!fut){if(fh){const l=lvl(fh,d);cls="l"+l;st=cv(fh);const v=V(fh,d);if(!isQ(fh)&&v)extra=`<small>${isC(fh)?hhmm(v):fh.kind==="time"?fmtMin(v).replace(" min","m"):fh.kind==="check"?"✓":nf.format(v)}</small>`;if(l)some++;if(l===4)perf++}
       else{const act=dl.filter(h=>start(h)<=d),met=act.filter(h=>dayMet(h,d)).length,p=act.length?met/act.length:0;
         const done=hs.filter(h=>!isQ(h)&&V(h,d)>0);if(done.length)some++;if(act.length&&met===act.length)perf++;
         cls="l"+(!act.length?(done.length?2:0):p>=1?4:p>=.67?3:p>=.34?2:p>0?1:0);st='style="--c:var(--wine)"';
@@ -211,7 +225,8 @@ function sHab(){const h=hab(sheet.id);if(!h){sheet=null;return""}const d=D,y=new
   const p=pct(h,y);s+=`<div class="stats" ${cv(h)}><div><b style="color:var(--c)">${streak(h)}</b><small>Racha actual</small></div><div><b>${best(h)}</b><small>Mejor racha</small></div><div><b>${p==null?"–":p+"%"}</b><small>En ${y}</small></div></div>`;
   if(isQ(h)){const q=since(h);s+=`<div class="card" style="text-align:center"><p class="sub" style="margin:0">Llevas</p><b style="font-size:30px">${q.txt}</b><p class="sub">sin hacerlo. ¡Sigue así!</p><button class="wine" style="margin-top:12px" data-act="relapse" data-id="${h.id}">Recaí, reiniciar contador</button></div>`}
   else{const v=V(h,d);s+=`<div class="card" ${cv(h)}><h3 style="margin-bottom:10px">${dayLbl(d)}</h3>`;
-    if(h.kind==="check")s+=`<button class="${v?"pri":""}" style="width:100%;min-height:52px" data-act="hitS" data-id="${h.id}">${v?"✓ Hecho (tocar para quitar)":"Marcar como hecho"}</button>`;
+    if(isC(h))s+=`<div class="r2"><input id="ct" type="time" value="${v?hhmm(v):""}" aria-label="Hora" style="font-size:22px;font-weight:700;text-align:center;min-height:52px"><button style="min-height:52px" data-act="cnow" data-id="${h.id}">Ahora</button></div><p class="sub" style="text-align:center">Meta: antes de las ${fmtClock(h.goal)}${v?` · <button class="lnk" data-act="cdel" data-id="${h.id}">Quitar</button>`:""}</p>`;
+    else if(h.kind==="check")s+=`<button class="${v?"pri":""}" style="width:100%;min-height:52px" data-act="hitS" data-id="${h.id}">${v?"✓ Hecho (tocar para quitar)":"Marcar como hecho"}</button>`;
     else s+=`<div class="stp"><button data-act="stp" data-id="${h.id}" data-n="-1" aria-label="Menos">−</button><input id="sv" inputmode="decimal" value="${v}" aria-label="Valor"><button data-act="stp" data-id="${h.id}" data-n="1" aria-label="Más">+</button></div><p class="sub" style="text-align:center">${h.kind==="time"?"minutos":esc(h.unit||"")} · meta ${h.kind==="time"?fmtMin(h.goal):nf.format(h.goal)+unitOf(h,h.goal)}${h.per==="week"?" a la semana":" al día"}</p>`;
     s+=`</div>`}
   s+=`<div class="card" ${cv(h)}><h3 style="margin-bottom:10px">${y}</h3>${yGrid(h,y)}</div>`;
@@ -227,7 +242,7 @@ function sForm(){const h=sheet.id?hab(sheet.id):{...(sheet.tpl||{}),kind:(sheet.
   <div id="fgoal">${goalFields(h)}</div>
   <p class="err"></p><button class="pri" type="submit" style="min-height:52px">${sheet.id?"Guardar cambios":"Crear hábito"}</button></form>`}
 let F={};
-function goalFields(h){const k=F.kind;if(k==="quit")return`<label>¿Desde cuándo no lo haces?<input name="since" type="date" max="${today()}" value="${h.since?ymd(new Date(h.since)):today()}"></label>`;
+function goalFields(h){const k=F.kind;if(k==="clock")return`<label>Meta: antes de las<input name="goal" type="time" required value="${typeof h.goal==="number"&&h.kind==="clock"?hhmm(h.goal):"23:00"}"></label><p class="sub" style="margin:0">Toca el botón del reloj cuando te acuestes y se guarda la hora. Si es después de medianoche, cuenta para la noche anterior.</p>`;if(k==="quit")return`<label>¿Desde cuándo no lo haces?<input name="since" type="date" max="${today()}" value="${h.since?ymd(new Date(h.since)):today()}"></label>`;
   const per=`<label>¿Cada cuándo?<div class="seg"><button type="button" data-act="fper" data-p="day" aria-pressed="${F.per!=="week"}">Al día</button><button type="button" data-act="fper" data-p="week" aria-pressed="${F.per==="week"}">A la semana</button></div></label>`;
   if(k==="check")return per+(F.per==="week"?`<label>¿Cuántas veces por semana?<input name="goal" type="number" min="1" max="7" required value="${Math.min(7,h.goal||3)}" inputmode="numeric"></label>`:"");
   if(k==="time")return per+`<div class="r2"><label>Meta (minutos)<input name="goal" type="number" min="1" required value="${h.goal||30}" inputmode="numeric"></label><label>Botón + suma (min)<input name="step" type="number" min="1" value="${h.step||5}" inputmode="numeric"></label></div>`;
@@ -239,6 +254,7 @@ function refreshGoal(){const f=$("fh");if(!f)return;const keepV={};for(const n o
 function submitHabit(f){const name=val(f,"name");if(!name)return ferr(f,"Ponle un nombre.");const old=sheet.id?hab(sheet.id):null;
   const h={...(old||{id:gid(),c:today(),o:R.habits.length}),name,emoji:val(f,"emoji"),color:F.color,kind:F.kind};
   if(F.kind==="quit"){const s=val(f,"since")||today();h.per="day";h.goal=1;if(!old||!old.since||ymd(new Date(old.since))!==s){h.since=s===today()?Date.now():pd(s).getTime();if(s<h.c)h.c=s}}
+  else if(F.kind==="clock"){h.per="day";h.goal=encIn(val(f,"goal"))||toEnc(23,0);h.step=1;h.unit=""}
   else{h.per=F.per;const g=parseFloat(val(f,"goal"));h.goal=F.kind==="check"&&F.per!=="week"?1:(g>0?g:1);if(F.kind==="check"&&F.per==="week")h.goal=Math.min(7,Math.round(h.goal));
     h.unit=F.kind==="count"?val(f,"unit"):"";const st=parseFloat(val(f,"step"));h.step=F.kind==="check"?1:(st>0?st:F.kind==="time"?5:1)}
   put("habits",h);sheet=old?{t:"hab",id:h.id}:null;renderSheet();toast(old?"Cambios guardados.":"Hábito creado. ¡A darle!")}
@@ -264,6 +280,8 @@ document.addEventListener("click",e=>{
     case"stp":if(h){const n=+a.dataset.n,cur=V(h,D);setV(h,D,cur+n*(h.step||1));if(n>0)cheer(h,D)}break;
     case"cm":{const[y,m]=CM.split("-").map(Number),d=new Date(y,m-1+(+a.dataset.n),1);CM=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;render();break}
     case"cf":CF=id||"";render();break;
+    case"cnow":if(h){const n=new Date();setV(h,D,toEnc(n.getHours(),n.getMinutes()));if(dayMet(h,D))cheer(h,D)}break;
+    case"cdel":if(h)setV(h,D,0);break;
     case"cday":D=a.dataset.d;go("hoy");break;
     case"relapse":if(h&&sure("rl"+id,"Toca otra vez para reiniciar el contador.")){setV(h,today(),V(h,today())+1);put("habits",{...h,since:Date.now()});toast("Contador reiniciado. Mañana es otro día 💪")}break;
     case"edit":openSheet({t:"form",id});break;
@@ -285,6 +303,7 @@ document.addEventListener("click",e=>{
     case"ghOff":Sync.off();break;
   }});
 document.addEventListener("change",e=>{const t=e.target;
+  if(t.id==="ct"&&sheet&&sheet.t==="hab"){const h=hab(sheet.id),v=encIn(t.value);if(h&&v){setV(h,D,v);if(dayMet(h,D))cheer(h,D)}}
   if(t.id==="sv"&&sheet&&sheet.t==="hab"){const h=hab(sheet.id),v=parseFloat(t.value.replace(",","."));if(h&&v>=0){setV(h,D,v);cheer(h,D)}}});
 document.addEventListener("submit",e=>{e.preventDefault();const f=e.target;
   if(f.id==="fh")submitHabit(f);else if(f.id==="fgh")Sync.connect(f);else if(f.id==="fghpw")Sync.adopt(f)});
